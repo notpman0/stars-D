@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#131320">
+<title>PointKeeper</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f5fa;--card:#fff;--ink:#141423;--muted:#56566d;--line:#dedeea;--accent:#ff6b2c;--green:#14773d;--red:#b82437;--chosen:#993009}
+@media(prefers-color-scheme:dark){:root{--bg:#0a0a0f;--card:#131320;--ink:#fafaff;--muted:#a5a5ba;--line:#2e2e45;--green:#60e598;--red:#ff7884;--chosen:#ff9c73}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding:env(safe-area-inset-top) max(14px,env(safe-area-inset-right)) calc(90px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+header,main,#notice{max-width:640px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px 0 12px}
+h1,h2,h3,p{margin:0} h1{font-size:27px} h2{font-size:23px} h3{font-size:15px;margin:16px 0 8px}
+small,.muted{color:var(--muted)} button,input,select,textarea{font:inherit;color:inherit}
+button,input,select,textarea{min-height:46px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px 12px}
+button{cursor:pointer;font-weight:650;touch-action:manipulation} button:active{opacity:.75}
+button.primary{background:var(--accent);color:#211008;border-color:transparent} button.danger,.loss{color:var(--red)} .gain{color:var(--green)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);padding:7px max(14px,env(safe-area-inset-right)) calc(7px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+nav div{max-width:640px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:7px} nav button{border-color:transparent} nav [aria-current]{color:var(--chosen);border-color:var(--line)}
+.bar,.row,.actions{display:flex;align-items:center;gap:10px}.bar{justify-content:space-between;margin-bottom:14px}.actions{flex-wrap:wrap}
+.card,.row,.empty{border:1px solid var(--line);border-radius:16px;background:var(--card);padding:13px;margin:0 0 9px}
+.row{width:100%;text-align:start}.grow{flex:1;min-width:0;overflow-wrap:anywhere}.score{font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.avatar{flex:none;width:42px;height:42px;display:grid;place-items:center;border-radius:13px;color:#131320;background:var(--avatar);font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.grid strong{display:block;font-size:24px;overflow-wrap:anywhere}
+.empty{text-align:center;padding:34px 14px}.empty p{margin-top:5px}.entry small{display:block}.right{text-align:end}
+dialog{width:min(480px,calc(100% - 24px));max-height:85vh;max-height:85dvh;overflow:auto;border:1px solid var(--line);border-radius:19px;background:var(--bg);color:var(--ink);padding:17px} dialog::backdrop{background:#0008} dialog p{margin-bottom:12px} label{display:block;margin:10px 0} label input,label textarea{display:block;width:100%;margin-top:4px}
+.presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.presets button{padding:6px 0}.wide{width:100%}.space{margin-top:12px} #notice{color:var(--red);overflow-wrap:anywhere} :focus-visible{outline:2px solid var(--chosen);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><h1 id="title"></h1><button id="language" type="button"></button></header>
+<p id="notice" role="status"></p>
+<main id="content"></main>
+<nav id="nav"><div id="tabs"></div></nav>
+<dialog id="modal"></dialog>
+<script>
+'use strict';
+const strings = {
+  en: {
+    appName: "PointKeeper",
+    langToggle: "中文",
+
+    people: "People",
+    history: "History",
+    stats: "Stats",
+
+    noPlayersYet: "No people yet",
+    playersCount: (n) => `${n} player${n !== 1 ? "s" : ""}`,
+    addPlayerHint: "Tap the + button to add someone and start tracking their points.",
+    pts: "pts",
+    holdToEdit: "Hold to edit",
+
+    historyTitle: "History",
+    transactionsCount: (n) => `${n} transaction${n !== 1 ? "s" : ""}`,
+    noHistoryYet: "No history yet",
+    noHistoryHint: "Point changes will appear here once you start adjusting scores.",
+    all: "All",
+    clearHistory: "Clear History",
+    clearHistoryMsg:
+      "This will permanently delete all transaction records. Person point balances will remain unchanged.",
+    cancel: "Cancel",
+    clear: "Clear",
+    justNow: "Just now",
+    bal: "bal:",
+    yesterday: "Yesterday",
+
+    statsTitle: "Stats",
+    statsSubtitle: "Overview of all activity",
+    totalPoints: "Total Points",
+    players: "Players",
+    transactions: "Transactions",
+    last7Days: "Last 7 days",
+    leaderboard: "LEADERBOARD",
+    recentActivity: "RECENT ACTIVITY",
+    exportData: "EXPORT DATA",
+    exportCSV: "Export as CSV",
+    exportJSON: "Export as JSON",
+
+    addPlayer: "Add Player",
+    playerName: "Player Name",
+    enterName: "Enter a name...",
+    adding: "Adding...",
+
+    quickAdd: "QUICK ADD",
+    quickRemove: "QUICK REMOVE",
+    customAmount: "CUSTOM AMOUNT",
+    noteOptional: "NOTE (OPTIONAL)",
+    enterAmount: "Enter amount (e.g. 42)",
+    reasonForChange: "Reason for change...",
+    monthlyBonusTitle: "Monthly points bonus",
+    monthlyBonusMessage: (names) =>
+      `Add 100 points to ${names}? If you disagree, 100 points will still be added automatically.`,
+    monthlyBonusAgree: "Add 100 points",
+    monthlyBonusDecline: "Disagree (auto-add)",
+    monthlyBonusNote: "Automatic monthly bonus",
+
+    resetPoints: "Reset Points",
+    remove: "Remove",
+    transactionHistory: "TRANSACTION HISTORY",
+    noTransactions: "No transactions yet",
+    resetToZero: "Reset to zero",
+    resetConfirmTitle: "Reset Points",
+    resetConfirmMsg: (name) =>
+      `Reset ${name}'s points to zero? A record will be added to history.`,
+    removeConfirmTitle: "Remove Player",
+    removeConfirmMsg: (name) =>
+      `Remove ${name}? This will also delete all their transaction history.`,
+    reset: "Reset",
+    removeAction: "Remove",
+  },
+  zh: {
+    appName: "积分记录",
+    langToggle: "EN",
+
+    people: "玩家",
+    history: "历史",
+    stats: "统计",
+
+    noPlayersYet: "暂无玩家",
+    playersCount: (n) => `${n} 位玩家`,
+    addPlayerHint: "点击 + 按钮添加玩家并开始追踪积分。",
+    pts: "分",
+    holdToEdit: "长按编辑",
+
+    historyTitle: "历史记录",
+    transactionsCount: (n) => `${n} 条记录`,
+    noHistoryYet: "暂无记录",
+    noHistoryHint: "开始调整积分后，变动记录将显示在这里。",
+    all: "全部",
+    clearHistory: "清除历史",
+    clearHistoryMsg: "这将永久删除所有交易记录，玩家当前积分不受影响。",
+    cancel: "取消",
+    clear: "清除",
+    justNow: "刚刚",
+    bal: "余额:",
+    yesterday: "昨天",
+
+    statsTitle: "统计数据",
+    statsSubtitle: "全部活动概览",
+    totalPoints: "总积分",
+    players: "玩家数",
+    transactions: "记录数",
+    last7Days: "近7天",
+    leaderboard: "排行榜",
+    recentActivity: "最近动态",
+    exportData: "导出数据",
+    exportCSV: "导出为 CSV",
+    exportJSON: "导出为 JSON",
+
+    addPlayer: "添加玩家",
+    playerName: "玩家姓名",
+    enterName: "输入姓名...",
+    adding: "添加中...",
+
+    quickAdd: "快速加分",
+    quickRemove: "快速减分",
+    customAmount: "自定义数量",
+    noteOptional: "备注（可选）",
+    enterAmount: "输入数量（如 42）",
+    reasonForChange: "变动原因...",
+    monthlyBonusTitle: "每月积分奖励",
+    monthlyBonusMessage: (names) =>
+      `是否给 ${names} 加 100 分？如果不同意，系统仍会自动加 100 分。`,
+    monthlyBonusAgree: "同意并加 100 分",
+    monthlyBonusDecline: "不同意（仍自动加分）",
+    monthlyBonusNote: "自动每月奖励",
+
+    resetPoints: "重置积分",
+    remove: "删除",
+    transactionHistory: "交易记录",
+    noTransactions: "暂无交易记录",
+    resetToZero: "重置为零",
+    resetConfirmTitle: "重置积分",
+    resetConfirmMsg: (name) =>
+      `将 ${name} 的积分重置为零？此操作将记录到历史中。`,
+    removeConfirmTitle: "删除玩家",
+    removeConfirmMsg: (name) =>
+      `确定删除 ${name}？其所有交易记录也将被一并删除。`,
+    reset: "重置",
+    removeAction: "删除",
+  },
+};
+
+
+const colors = [
+  "#FF6B2C",
+  "#6C63FF",
+  "#22C55E",
+  "#EF4444",
+  "#3B82F6",
+  "#F59E0B",
+  "#EC4899",
+  "#14B8A6",
+  "#8B5CF6",
+  "#F97316",
+];
+const key = 'pointkeeper_web_v1';
+const blank = {people:[],transactions:[],months:{},language:'en'};
+const $ = selector => document.querySelector(selector);
+let state = blank;
+let tab = 'people', selected = '', filter = '';
+try {
+  const saved = JSON.parse(localStorage.getItem(key));
+  if (saved && Array.isArray(saved.people) && Array.isArray(saved.transactions)) {
+    state = {...blank,...saved};
+  }
+} catch { $('#notice').textContent = 'Browser storage is unavailable.'; }
+let t = strings[state.language] || strings.en;
+const extras = {
+  en:{edit:'Edit name',save:'Save',back:'Back to People',adjust:'Adjust points',close:'Close',storage:'Could not save. Check that your browser allows local storage.',invalid:'Enter a positive whole number within range.',bonus:'100 points will be added to',rank:'Rank'},
+  zh:{edit:'编辑姓名',save:'保存',back:'返回玩家',adjust:'调整积分',close:'关闭',storage:'无法保存，请检查浏览器是否允许本地存储。',invalid:'请输入有效范围内的正整数。',bonus:'将为以下玩家添加 100 分',rank:'排名'}
+};
+let x = extras[state.language] || extras.en;
+const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+const uid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+const signed = value => value > 0 ? '+'+value : String(value);
+const tone = value => value > 0 ? 'gain' : value < 0 ? 'loss' : '';
+const person = () => state.people.find(p => p.id === selected);
+const date = iso => new Date(iso).toLocaleString(state.language === 'zh' ? 'zh-CN' : undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const button = (label, action, style = '', value = '') =>
+  '<button type="button" class="'+style+'" data-action="'+action+'" data-value="'+escape(value)+'">'+escape(label)+'</button>';
+function save(next) {
+  try { localStorage.setItem(key, JSON.stringify(next)); }
+  catch {
+    const target = $('#modal').open ? $('#modal [role="status"]') : $('#notice');
+    target.textContent = x.storage;
+    return false;
+  }
+  state = next;
+  $('#notice').textContent = '';
+  return true;
+}
+function transaction(p, amount, note, createdAt = new Date().toISOString()) {
+  return {id:uid(),personId:p.id,personName:p.name,amount,note,balanceAfter:p.points+amount,createdAt};
+}
+function adjust(p, amount, note) {
+  if (!Number.isSafeInteger(amount) || !Number.isSafeInteger(p.points + amount)) return false;
+  const entry = transaction(p, amount, note);
+  return save({...state,people:state.people.map(item => item.id === p.id ? {...item,points:entry.balanceAfter} : item),transactions:[entry,...state.transactions]});
+}
+function avatar(p) {
+  const initials = p.name.trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0]).join('').toUpperCase();
+  return '<span class="avatar" aria-hidden="true" style="--avatar:'+(colors.includes(p.color) ? p.color : colors[0])+'">'+escape(initials)+'</span>';
+}
+function personRow(p, rank) {
+  const position = rank ? '<small aria-label="'+x.rank+' '+rank+'">'+rank+'</small>' : '';
+  return '<button type="button" class="row" data-action="person" data-value="'+escape(p.id)+'">'+position+avatar(p)+'<strong class="grow">'+escape(p.name)+'</strong><span class="score '+tone(p.points)+'">'+p.points+' <small>'+t.pts+'</small></span></button>';
+}
+function entries(items, showPerson = true) {
+  return items.map(tx => '<article class="row entry"><div class="grow">'+
+    (showPerson ? '<strong>'+escape(tx.personName)+'</strong>' : '')+
+    (tx.note ? '<div>'+escape(tx.note)+'</div>' : '')+'<small>'+escape(date(tx.createdAt))+'</small></div><div class="right"><strong class="'+tone(tx.amount)+'">'+signed(tx.amount)+'</strong><small>'+t.bal+' '+tx.balanceAfter+'</small></div></article>').join('');
+}
+const empty = (title, hint = '') => '<div class="empty"><strong>'+title+'</strong>'+(hint ? '<p class="muted">'+hint+'</p>' : '')+'</div>';
+function render() {
+  t = strings[state.language]; x = extras[state.language];
+  document.documentElement.lang = state.language === 'zh' ? 'zh-Hans' : 'en';
+  $('#title').textContent = t.appName;
+  $('#language').textContent = t.langToggle;
+  $('#tabs').innerHTML = ['people','history','stats'].map(name =>
+    '<button type="button" data-action="tab" data-value="'+name+'"'+(name === tab ? ' aria-current="page"' : '')+'>'+t[name]+'</button>').join('');
+  const p = person();
+  if (tab === 'people' && p) {
+    $('#content').innerHTML = button(x.back,'back')+'<div class="row space">'+avatar(p)+'<h2 class="grow">'+escape(p.name)+'</h2><strong class="score '+tone(p.points)+'">'+p.points+' '+t.pts+'</strong></div><div class="actions">'+button(x.adjust,'adjust','primary')+button(x.edit,'rename')+button(t.resetPoints,'reset')+button(t.remove,'remove','danger')+'</div><h3>'+t.transactionHistory+'</h3>'+(entries(state.transactions.filter(tx => tx.personId === p.id),false) || empty(t.noTransactions));
+  } else if (tab === 'people') {
+    $('#content').innerHTML = '<div class="bar"><div><h2>'+t.people+'</h2><small>'+t.playersCount(state.people.length)+'</small></div>'+button('+ '+t.addPlayer,'add','primary')+'</div>'+(state.people.map(p => personRow(p)).join('') || empty(t.noPlayersYet,t.addPlayerHint));
+  } else if (tab === 'history') {
+    const items = state.transactions.filter(tx => !filter || filter === tx.personId);
+    $('#content').innerHTML = '<div class="bar"><div><h2>'+t.historyTitle+'</h2><small>'+t.transactionsCount(items.length)+'</small></div>'+(state.transactions.length ? button(t.clearHistory,'clear','danger') : '')+'</div><select class="wide" id="filter" aria-label="'+t.players+'"><option value="">'+t.all+'</option>'+state.people.map(p => '<option value="'+escape(p.id)+'"'+(filter === p.id ? ' selected' : '')+'>'+escape(p.name)+'</option>').join('')+'</select><div class="space">'+(entries(items) || empty(t.noHistoryYet,t.noHistoryHint))+'</div>';
+  } else {
+    const totals = [[t.totalPoints,state.people.reduce((sum,p) => sum+p.points,0)],[t.players,state.people.length],[t.transactions,state.transactions.length],[t.last7Days,state.transactions.filter(tx => Date.parse(tx.createdAt) > Date.now()-604800000).length]];
+    $('#content').innerHTML = '<div class="bar"><div><h2>'+t.statsTitle+'</h2><small>'+t.statsSubtitle+'</small></div></div><div class="grid">'+totals.map(([label,value]) => '<div class="card"><small>'+label+'</small><strong>'+value+'</strong></div>').join('')+'</div><h3>'+t.leaderboard+'</h3>'+([...state.people].sort((a,b) => b.points-a.points).map((p,i) => personRow(p,i+1)).join('') || empty(t.noPlayersYet))+'<h3>'+t.recentActivity+'</h3>'+(entries(state.transactions.slice(0,10)) || empty(t.noTransactions))+'<h3>'+t.exportData+'</h3><div class="actions">'+button(t.exportCSV,'export','','csv')+button(t.exportJSON,'export','','json')+'</div>';
+  }
+}
+function modal(title, body, submit) {
+  const dialog = $('#modal');
+  dialog.innerHTML = '<div class="bar"><h2 id="dialog-title">'+title+'</h2>'+button(x.close,'close')+'</div>'+body+'<p class="loss space" role="status"></p>';
+  dialog.setAttribute('aria-labelledby','dialog-title');
+  if (submit) dialog.querySelector('form').addEventListener('submit', event => {
+    event.preventDefault();
+    submit(new FormData(event.currentTarget));
+  });
+  dialog.showModal();
+}
+function finish() { if ($('#modal').open) $('#modal').close(); render(); checkBonus(); }
+function nameForm(p) {
+  modal(p ? x.edit : t.addPlayer,'<form><label>'+t.playerName+'<input name="name" required maxlength="60" placeholder="'+t.enterName+'" value="'+escape(p?.name || '')+'"></label><button class="primary wide">'+(p ? x.save : t.addPlayer)+'</button></form>', data => {
+    const name = data.get('name').trim();
+    if (!name) return;
+    const people = p ? state.people.map(item => item.id === p.id ? {...item,name} : item) : [...state.people,{id:uid(),name,color:colors[state.people.length%colors.length],points:0,createdAt:new Date().toISOString()}];
+    const transactions = p ? state.transactions.map(tx => tx.personId === p.id ? {...tx,personName:name} : tx) : state.transactions;
+    if (save({...state,people,transactions})) finish();
+  });
+}
+function adjustment(p) {
+  const presets = [1,5,10,25,50];
+  const group = (label,sign) => '<h3>'+label+'</h3><div class="presets">'+presets.map(n => button(sign > 0 ? '+'+n : '−'+n,'points',sign > 0 ? 'gain' : 'loss',sign*n)).join('')+'</div>';
+  modal(x.adjust,'<p>'+escape(p.name)+' · '+p.points+' '+t.pts+'</p><label>'+t.noteOptional+'<textarea id="note" rows="2" placeholder="'+t.reasonForChange+'"></textarea></label>'+group(t.quickAdd,1)+group(t.quickRemove,-1)+'<label>'+t.customAmount+'<input id="amount" inputmode="numeric" pattern="[0-9]*" placeholder="'+t.enterAmount+'"></label><div class="actions">'+button('+ '+t.quickAdd,'custom','gain',1)+button('− '+t.quickRemove,'custom','loss',-1)+'</div>');
+}
+function confirmAction(title, message, label, action) {
+  modal(title,'<p>'+escape(message)+'</p><div class="actions">'+button(t.cancel,'close')+button(label,action,'danger')+'</div>');
+}
+function bonusInfo() {
+  const today = new Date();
+  const month = today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0');
+  const people = state.people.filter(p => p.name.toLocaleLowerCase().includes('patrick') || p.name.includes('想想'));
+  return {month,people};
+}
+function checkBonus() {
+  const {month,people} = bonusInfo();
+  if (!state.months[month] && people.length && !$('#modal').open) {
+    modal(t.monthlyBonusTitle,'<p>'+escape(t.monthlyBonusMessage(people.map(p => p.name).join(', ')))+'</p><div class="actions">'+button(t.monthlyBonusAgree,'bonus','primary')+button(t.monthlyBonusDecline,'bonus')+'</div>');
+    $('#modal [data-action="close"]').dataset.action = 'bonus';
+  }
+}
+function applyBonus() {
+  const {month,people} = bonusInfo();
+  if (state.months[month] || !people.length) return;
+  const createdAt = new Date().toISOString();
+  const additions = new Map(people.map(p => [p.id,transaction(p,100,t.monthlyBonusNote,createdAt)]));
+  if (save({...state,months:{...state.months,[month]:true},people:state.people.map(p => additions.has(p.id) ? {...p,points:additions.get(p.id).balanceAfter} : p),transactions:[...additions.values(),...state.transactions]})) finish();
+}
+function exportFile(format) {
+  const quote = value => '"'+String(value).replaceAll('"','""')+'"';
+  const json = format === 'json';
+  const contents = json ? JSON.stringify({people:state.people,transactions:state.transactions},null,2) :
+    '\uFEFFDate,Person,Amount,Balance After,Note\r\n'+state.transactions.map(tx => [quote(new Date(tx.createdAt).toLocaleString()),quote(tx.personName),tx.amount,tx.balanceAfter,quote(tx.note)].join(',')).join('\r\n');
+  const blob = new Blob([contents],{type:json ? 'application/json' : 'text/csv;charset=utf-8'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = 'pointkeeper.'+format;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href),30000);
+}
+$('#language').addEventListener('click', () => {
+  if (save({...state,language:state.language === 'en' ? 'zh' : 'en'})) render();
+});
+document.addEventListener('change', event => {
+  if (event.target.id === 'filter') { filter = event.target.value; render(); $('#filter').focus(); }
+});
+$('#modal').addEventListener('cancel', event => {
+  if ($('#modal [data-action="bonus"]')) { event.preventDefault(); applyBonus(); }
+});
+document.addEventListener('click', event => {
+  const control = event.target.closest('button[data-action]');
+  if (!control) return;
+  const {action,value} = control.dataset;
+  const p = person();
+  switch (action) {
+    case 'tab': tab = value; selected = ''; render(); break;
+    case 'person': selected = value; tab = 'people'; render(); break;
+    case 'back': selected = ''; render(); break;
+    case 'close': $('#modal').close(); break;
+    case 'add': nameForm(); break;
+    case 'rename': nameForm(p); break;
+    case 'adjust': adjustment(p); break;
+    case 'bonus': applyBonus(); break;
+    case 'points':
+    case 'custom': {
+      const custom = action === 'custom' ? $('#amount').value.trim() : '';
+      const amount = action === 'points' ? Number(value) : /^\d+$/.test(custom) ? Number(custom)*Number(value) : 0;
+      if (!amount || !Number.isSafeInteger(amount) || !Number.isSafeInteger(p.points+amount)) {
+        $('#modal [role="status"]').textContent = x.invalid;
+      } else if (adjust(p,amount,$('#note').value.trim())) finish();
+      break;
+    }
+    case 'reset': confirmAction(t.resetConfirmTitle,t.resetConfirmMsg(p.name),t.reset,'do-reset'); break;
+    case 'do-reset': if (!p.points || adjust(p,-p.points,t.resetToZero)) finish(); break;
+    case 'remove': confirmAction(t.removeConfirmTitle,t.removeConfirmMsg(p.name),t.removeAction,'do-remove'); break;
+    case 'do-remove':
+      if (save({...state,people:state.people.filter(item => item.id !== p.id),transactions:state.transactions.filter(tx => tx.personId !== p.id)})) {
+        if (filter === p.id) filter = '';
+        selected = ''; finish();
+      }
+      break;
+    case 'clear': confirmAction(t.clearHistory,t.clearHistoryMsg,t.clear,'do-clear'); break;
+    case 'do-clear': if (save({...state,transactions:[]})) { filter = ''; finish(); } break;
+    case 'export': exportFile(value); break;
+  }
+});
+render();
+checkBonus();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkBonus(); });
+</script>
+</body>
+</html>
